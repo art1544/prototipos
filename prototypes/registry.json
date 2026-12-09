@@ -8,7 +8,7 @@
       "description": "App de campo com login: execução das operações da ordem (iniciar, pausar com desvio, parar, pessoas, tempo, fotos e pontos de medida), conclusão de ordens em lote, solicitação de ordens, notas com fotos, eventos de sincronização com o SAP e reportar erro ao suporte (com prints, banco de dados e envio sem sinal). Em português, inglês e espanhol.",
       "platform": "mobile",
       "version": "4.0.0",
-      "updatedAt": "2026-11-16",
+      "updatedAt": "2026-12-09",
       "path": "prototypes/mobilidade/",
       "icon": "prototypes/mobilidade/assets/img/logo.png",
       "accent": "#f37021",

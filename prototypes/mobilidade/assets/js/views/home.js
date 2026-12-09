@@ -8,6 +8,12 @@ import { hrefFor } from '../router.js';
 import { currentUser, homeOrder } from '../model.js';
 import { viewHtml } from './components.js';
 
+// Campo com botão de copiar (usuário, matrícula, dispositivo, e-mail). Sem valor, o botão fica desativado.
+function copyFieldHtml(field, value, prefix = '', cls = '') {
+  return `
+  <p class="copy-field${cls ? ` ${cls}` : ''}">${prefix ? `<span>${esc(prefix)}</span> ` : ''}<span class="copy-field__value">${esc(value || '—')}</span><button type="button" class="copy-btn" data-action="copy" data-copy="${field}" aria-label="${esc(t(`copy.${field}`))}" title="${esc(t(`copy.${field}`))}"${value ? '' : ' disabled'}><span class="copy-btn__idle">${icon('copy')}</span><span class="copy-btn__done">${icon('check')}</span></button></p>`;
+}
+
 function linkCardHtml(path, iconName, label) {
   return `<a class="action-card" href="${hrefFor(path)}">${icon(iconName)}<span>${esc(label)}</span></a>`;
 }
@@ -51,10 +57,10 @@ export function homeView() {
     <section class="hero">
       <p class="hero__greeting">${esc(t('home.greeting'))}</p>
       <h1 id="page-title" class="hero__name" tabindex="-1">${esc(user.name)}</h1>
-      <p class="hero__id">${esc(t('home.userPrefix'))} ${esc(user.username)}</p>
+      ${copyFieldHtml('username', user.username, t('home.userPrefix'), 'hero__id')}
       <div class="hero__meta">
-        <p>${esc(t('home.registrationPrefix'))} ${esc(user.registration || '—')}</p>
-        <p>${esc(t('home.devicePrefix'))} ${esc(user.deviceId)}</p>
+        ${copyFieldHtml('registration', user.registration, t('home.registrationPrefix'))}
+        ${copyFieldHtml('device', user.deviceId, t('home.devicePrefix'))}
       </div>
       ${progressCardHtml()}
     </section>
@@ -104,10 +110,10 @@ export function profileView() {
         <div class="profile-card__info">
           <h1 id="page-title" class="profile-card__name" tabindex="-1">${esc(user.name)}</h1>
           <p>${esc(t(`roles.${user.role}`))}</p>
-          <p class="profile-card__email">${esc(user.email)}</p>
+          ${copyFieldHtml('email', user.email, '', 'profile-card__email')}
           <div class="profile-card__extra">
-            <p>${esc(t('home.registrationPrefix'))} ${esc(user.registration || '—')}</p>
-            <p>${esc(t('home.devicePrefix'))} ${esc(user.deviceId)}</p>
+            ${copyFieldHtml('registration', user.registration, t('home.registrationPrefix'))}
+            ${copyFieldHtml('device', user.deviceId, t('home.devicePrefix'))}
           </div>
         </div>
       </section>

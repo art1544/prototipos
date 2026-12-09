@@ -107,16 +107,93 @@ export function dialogHeaderHtml(title) {
 
 // Confirmação estilizada no lugar do window.confirm. Resolve true/false.
 // `html` (confiável) entra abaixo do texto, ex.: um aviso destacado.
-export async function confirmDialog({ title, text = '', html = '', confirmLabel = t('common.confirm'), cancelLabel = t('common.cancel'), danger = false }) {
+// `focusCancel`: o foco começa em Cancelar (opção segura, ex.: encerrar a sessão).
+export async function confirmDialog({ title, text = '', html = '', confirmLabel = t('common.confirm'), cancelLabel = t('common.cancel'), danger = false, focusCancel = false }) {
   const result = await openDialog(`
     ${dialogHeaderHtml(title)}
     ${text ? `<p class="dialog__text">${esc(text)}</p>` : ''}
     ${html ? `<div class="dialog__body">${html}</div>` : ''}
     <div class="dialog__actions">
-      <button type="button" class="btn btn--secondary" data-dialog-close="cancel">${esc(cancelLabel)}</button>
-      <button type="button" class="btn ${danger ? 'btn--danger' : 'btn--primary'}" data-dialog-close="confirm" autofocus>${esc(confirmLabel)}</button>
+      <button type="button" class="btn btn--secondary" data-dialog-close="cancel"${focusCancel ? ' autofocus' : ''}>${esc(cancelLabel)}</button>
+      <button type="button" class="btn ${danger ? 'btn--danger' : 'btn--primary'}" data-dialog-close="confirm"${focusCancel ? '' : ' autofocus'}>${esc(confirmLabel)}</button>
     </div>`, { variant: 'confirm' });
   return result === 'confirm';
+}
+
+/* ---------- carregamento com progresso ---------- */
+
+const PROGRESS_DONE_MS = 1200; // tempo do "pronto" antes de fechar
+
+// Modal de carregamento que o usuário não fecha (login, sincronizações, ferramentas e lote).
+// Roda `task` enquanto a barra avança; a barra só chega ao fim quando a tarefa termina.
+// Com `total`, avança item a item e mostra a contagem (`countLabel(n, total)`); sem, mostra a %.
+// Resolve com o retorno da tarefa; se ela falhar, fecha o modal e rejeita com o mesmo erro.
+export function progressDialog({ title, text, doneTitle, doneText, task = null, total = 0, countLabel = null, intervalMs = 100 }) {
+  if (!dialogEl) return task ? Promise.resolve().then(task) : Promise.resolve();
+  openDialog(`
+    <div class="progress-modal">
+      <div class="progress-modal__icon" aria-hidden="true"><span class="progress-modal__loader"></span></div>
+      <h2 id="progress-title" class="progress-modal__title">${esc(title)}</h2>
+      <p class="progress-modal__text">${esc(text)}</p>
+      <div class="progress-modal__track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="progress-title">
+        <div class="progress-modal__fill"></div>
+      </div>
+      <div class="progress-modal__pct">${esc(total ? countLabel(0, total) : '0%')}</div>
+    </div>`, { variant: 'progress', labelledBy: 'progress-title', lock: true });
+
+  const sheet = dialogEl.querySelector('.progress-modal');
+  const iconEl = sheet.querySelector('.progress-modal__icon');
+  const bar = sheet.querySelector('.progress-modal__track');
+  const fill = sheet.querySelector('.progress-modal__fill');
+  const label = sheet.querySelector('.progress-modal__pct');
+
+  let finished = !task;
+  let failed = false;
+  let failure = null;
+  let result;
+  if (task) {
+    Promise.resolve().then(task).then(
+      (value) => { result = value; finished = true; },
+      (err) => { failure = err; failed = true; finished = true; },
+    );
+  }
+
+  // Fecha só se o modal ainda for este (uma troca de rota pode ter fechado ou trocado o diálogo).
+  const closeOwn = (value) => { if (dialogEl.contains(sheet)) closeDialog(value); };
+
+  return new Promise((resolve, reject) => {
+    let pct = 0;
+    let n = 0;
+    const timer = setInterval(() => {
+      if (failed) {
+        clearInterval(timer);
+        closeOwn('cancel');
+        reject(failure);
+        return;
+      }
+      // MOCK: a barra simula o progresso; segura antes do fim até a tarefa terminar.
+      if (total) {
+        n = Math.min(finished ? total : total - 1, n + 1);
+        pct = Math.round((n / total) * 100);
+      } else {
+        pct = Math.min(finished ? 100 : 95, pct + Math.ceil(Math.random() * 4));
+      }
+      fill.style.width = `${pct}%`;
+      bar.setAttribute('aria-valuenow', String(pct));
+      label.textContent = total ? countLabel(n, total) : `${pct}%`;
+      if (pct < 100) return;
+      clearInterval(timer);
+      iconEl.classList.add('is-done');
+      iconEl.innerHTML = icon('check');
+      sheet.querySelector('.progress-modal__title').textContent = doneTitle;
+      sheet.querySelector('.progress-modal__text').textContent = doneText;
+      sheet.classList.add('is-done');
+      setTimeout(() => {
+        closeOwn('confirm');
+        resolve(result);
+      }, PROGRESS_DONE_MS);
+    }, intervalMs);
+  });
 }
 
 // Mensagens de erro nos campos do diálogo: <p data-error="campo"> e o contêiner [data-name="campo"].

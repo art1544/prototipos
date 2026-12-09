@@ -64,7 +64,7 @@ assets/js/
   capture.js               captura do último erro mostrado (deixa o "Reportar erro" vermelho)
   reports.js               reportar erro: formulário, seleção de ordens, prints, envio e reenvio
   execution.js             execução das operações, pontos de medida, pessoas e encerramento em lote
-  ui.js                    toast e diálogos (<dialog> nativo, inclusive com formulário)
+  ui.js                    toast e diálogos (<dialog> nativo, inclusive com formulário e carregamento com progresso)
   tooltip.js               dica ao tocar num status ("o que significa?")
   dom.js                   atualização mínima do DOM (preserva foco e teclado do celular)
   views/                   uma função de desenho por tela (HTML escapado com esc())
@@ -154,9 +154,19 @@ Ao mudar a estrutura do `db.json`, incremente `_meta.schemaVersion` e `API_CONFI
 
 **Sessão**
 
-- Login com qualquer usuário e senha preenchidos. Sem matrícula, o app pede o primeiro acesso e só
-  libera o Início depois de salvá-la (a única outra saída é encerrar a sessão).
-- **Sair** (topo) encerra a sessão e volta ao login.
+- Login com qualquer usuário e senha preenchidos. Depois de autenticar, um modal "Carregando seus
+  dados" (com barra e %) carrega o aparelho antes de abrir o app. Sem matrícula, o app pede o primeiro
+  acesso e só libera o Início depois de salvá-la (a única outra saída é encerrar a sessão).
+- **Sair** (topo) sempre pede confirmação ("Encerrar a sessão?", foco em Cancelar) antes de voltar ao login.
+- **Copiar:** usuário, matrícula e dispositivo (Início) e e-mail, matrícula e dispositivo (Perfil) têm
+  botão de copiar; sem acesso à área de transferência, o valor fica selecionado para copiar pelo aparelho.
+
+**Carregamentos**
+
+- Modal de carregamento que não pode ser fechado (barra, % e "pronto" em verde) em: login, Atualizar
+  matrículas, Atualizar ordens, Atualizar catálogos, Atualizar locais de instalação e Baixar banco de
+  dados. Em "Concluir todas ordens" a barra avança ordem a ordem ("Ordem 1 de 3"). A barra só chega ao
+  fim quando a operação termina; se ela falhar (`?erros=1`, sem sinal), o modal fecha e o erro aparece.
 
 **Ordens e operações**
 

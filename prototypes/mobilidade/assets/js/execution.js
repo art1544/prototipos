@@ -12,8 +12,8 @@ import {
   currentActiveOperation, executionOf, isBatchBlocked, openOperations, operationOf, operationStatus, orderByCode,
 } from './model.js';
 import { emptyBatch } from './forms.js';
-import { dialogHeaderHtml, formDialog, openDialog, showToast } from './ui.js';
-import { handleError, refreshDb, withBusy } from './actions.js';
+import { dialogHeaderHtml, formDialog, openDialog, progressDialog, showToast } from './ui.js';
+import { handleError, loadingTexts, refreshDb, withBusy } from './actions.js';
 import { execBusyKey, pointChartHtml } from './views/operation.js';
 
 const orderPath = (code) => `ordens/${encodeURIComponent(code)}`;
@@ -519,7 +519,15 @@ export const EXECUTION_ACTIONS = {
     }
     await withBusy('closeOrders', async () => {
       try {
-        const count = await api.closeOrders(codes, deviation);
+        // Modal de carregamento com a contagem das ordens concluídas (uma a uma).
+        const count = await progressDialog({
+          ...loadingTexts('batch'),
+          doneText: t('batch.done', { count: codes.length }),
+          task: () => api.closeOrders(codes, deviation),
+          total: codes.length,
+          intervalMs: 700,
+          countLabel: (n, total) => t('loading.batchCount', { n, total }),
+        });
         refreshDb();
         setPath('ui.orders.batch', emptyBatch(), { silent: true });
         showToast(t('batch.done', { count }), 'success');

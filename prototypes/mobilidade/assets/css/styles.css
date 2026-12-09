@@ -456,6 +456,31 @@ a { color: inherit; }
 .hero__meta { margin-top: 8px; }
 .hero__meta p { font-size: 13px; line-height: 1.6; color: #bfbfbf; overflow-wrap: anywhere; }
 
+/* campo com botão de copiar (usuário, matrícula, dispositivo, e-mail) */
+.copy-field { display: flex; align-items: center; gap: 2px; }
+.copy-field > span:first-child:not(.copy-field__value) { flex-shrink: 0; margin-right: 4px; }
+.copy-field__value { min-width: 0; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+
+.copy-btn {
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: -6px 0;
+  border-radius: 8px;
+  color: inherit;
+}
+
+.copy-btn .icon { width: 16px; height: 16px; }
+.copy-btn__done { display: none; }
+.copy-btn.is-copied { color: var(--color-green); }
+.hero .copy-btn.is-copied { color: #6fd39d; }
+.copy-btn.is-copied .copy-btn__idle { display: none; }
+.copy-btn.is-copied .copy-btn__done { display: inline-grid; }
+.copy-btn:active { background-color: rgba(127, 127, 127, 0.18); }
+.copy-btn:disabled { opacity: 0.35; cursor: default; }
+
 .progress-card {
   display: block;
   margin-top: 18px;
@@ -1648,6 +1673,70 @@ input[type="datetime-local"].input::-webkit-date-and-time-value { text-align: le
 .changelog .icon { width: 16px; height: 16px; margin-top: 1px; color: var(--color-green); }
 .changelog span { font-size: 13px; line-height: 1.4; }
 
+/* carregamento com progresso (login, sincronizações, ferramentas e "Concluir todas ordens") */
+
+.dialog--progress .dialog__sheet { padding: 28px 24px 24px; }
+
+.progress-modal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.progress-modal__icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 16px;
+  border-radius: 50%;
+  background-color: #fff1e7;
+}
+
+.progress-modal__icon.is-done { background-color: var(--color-green-soft); color: var(--color-green); }
+.progress-modal__icon .icon { width: 28px; height: 28px; stroke-width: 2.5; }
+
+.progress-modal__loader {
+  width: 28px;
+  height: 28px;
+  border: 3px solid rgba(243, 112, 33, 0.25);
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.progress-modal__title { margin-bottom: 8px; font-size: 20px; font-weight: 700; line-height: 1.3; }
+.progress-modal__text { font-size: 16px; line-height: 1.5; color: var(--color-gray); }
+
+.progress-modal__track {
+  width: 100%;
+  height: 8px;
+  margin-top: 20px;
+  border-radius: 999px;
+  background-color: var(--border-color);
+  overflow: hidden;
+}
+
+.progress-modal__fill {
+  width: 0;
+  height: 100%;
+  border-radius: 999px;
+  background-color: var(--color-primary);
+  transition: width 0.2s linear;
+}
+
+.progress-modal__pct {
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-primary-dark);
+  font-variant-numeric: tabular-nums;
+}
+
+.progress-modal.is-done .progress-modal__fill { background-color: var(--color-green); }
+.progress-modal.is-done .progress-modal__pct { color: var(--color-green); }
+
 /* ---------- login ---------- */
 
 body[data-shell="bare"],
@@ -2730,6 +2819,7 @@ body[data-fab="on"] .view { padding-bottom: 72px; }
 
 @media (hover: hover) {
   .report-fab__main:hover { background-color: var(--color-primary-dark); }
+  .copy-btn:not(:disabled):hover { background-color: rgba(127, 127, 127, 0.18); }
   .report-fab--error .report-fab__main:hover { background-color: #8f1914; }
   .report-item:hover { box-shadow: var(--shadow-raised); }
 }
@@ -2920,6 +3010,7 @@ body[data-bar="actions"] { --toast-offset: 92px; }
   }
 
   .spinner,
+  .progress-modal__loader,
   .is-busy > .icon,
   .icon-btn.is-busy .icon,
   .text-action.is-busy .icon {

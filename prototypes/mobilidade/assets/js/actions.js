@@ -13,7 +13,7 @@ import {
 import { countEvents, currentUser, noteByCode, orderByCode } from './model.js';
 import { defaultUi, loginForm } from './forms.js';
 import { setSession } from './session.js';
-import { confirmDialog, dialogHeaderHtml, openDialog, showToast } from './ui.js';
+import { confirmDialog, dialogHeaderHtml, openDialog, progressDialog, showToast } from './ui.js';
 import { captureError } from './capture.js';
 
 const hasErrors = (errors) => Object.keys(errors).length > 0;
@@ -73,17 +73,81 @@ export async function withBusy(key, task) {
   }
 }
 
-// Sincronização "de fachada" (catálogos, locais, matrículas, ordens): toast de início e de fim.
-function simpleSync(key, startKey, doneKey) {
+// Textos do modal de carregamento: loading.<prefixo>Title / Text / Done / DoneText.
+export const loadingTexts = (prefix) => ({
+  title: t(`loading.${prefix}Title`),
+  text: t(`loading.${prefix}Text`),
+  doneTitle: t(`loading.${prefix}Done`),
+  doneText: t(`loading.${prefix}DoneText`),
+});
+
+// Sincronização "de fachada" (catálogos, locais, matrículas, ordens): modal de carregamento que
+// bloqueia a tela até terminar e toast de sucesso no fim.
+function simpleSync(key, prefix, doneKey) {
   return withBusy(key, async () => {
-    showToast(t(startKey));
     try {
-      await api.sync();
+      await progressDialog({ ...loadingTexts(prefix), task: () => api.sync() });
       showToast(t(doneKey), 'success');
     } catch (err) {
       handleError(err);
     }
   });
+}
+
+/* ---------- copiar campos (usuário, matrícula, dispositivo, e-mail) ---------- */
+
+// Cópia síncrona, ainda dentro do toque (funciona também em iframes que bloqueiam a Clipboard API).
+function copyViaSelection(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;padding:0;border:0;opacity:0;font-size:16px;';
+  document.body.appendChild(ta);
+  ta.focus({ preventScroll: true });
+  ta.select();
+  ta.setSelectionRange(0, text.length); // iOS
+  let ok = false;
+  try {
+    ok = document.execCommand('copy');
+  } catch {
+    ok = false;
+  }
+  ta.remove();
+  return ok;
+}
+
+function copyText(text) {
+  if (copyViaSelection(text)) return Promise.resolve();
+  if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text);
+  return Promise.reject(new Error('clipboard-unavailable'));
+}
+
+// Último recurso: deixa o valor selecionado na tela para o usuário copiar pelo aparelho.
+function selectContents(el) {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const selection = window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+const COPY_FIELDS = { username: 'username', registration: 'registration', device: 'deviceId', email: 'email' };
+
+async function copyField({ copy }, button) {
+  const value = currentUser()[COPY_FIELDS[copy]];
+  if (!value) return;
+  const valueEl = button && button.parentElement.querySelector('.copy-field__value');
+  try {
+    await copyText(String(value));
+    if (button) {
+      button.classList.add('is-copied');
+      setTimeout(() => button.classList.remove('is-copied'), 1500);
+    }
+    showToast(t(`copy.${copy}Done`), 'success');
+  } catch {
+    if (valueEl) selectContents(valueEl);
+    showToast(t('copy.failed'));
+  }
 }
 
 /* ---------- diálogos ---------- */
@@ -145,13 +209,19 @@ export async function attachPhoto(file) {
 
 export const ACTIONS = {
   back: ({ fallback }) => back(fallback || ''),
-  // Encerra a sessão e volta ao login (o Perfil e o login têm o link para o catálogo de protótipos).
-  logout: () => {
+  // Encerra a sessão (sempre com confirmação) e volta ao login (o Perfil e o login têm o link para o
+  // catálogo de protótipos).
+  logout: async () => {
+    const ok = await confirmDialog({
+      title: t('shell.logoutTitle'), text: t('shell.logoutText'), confirmLabel: t('shell.logout'), focusCancel: true,
+    });
+    if (!ok) return;
     setSession(false);
     assignState({ forms: { login: loginForm() }, ui: defaultUi(), picker: null });
     navigate('login', { replace: true });
     showToast(t('login.loggedOut'), 'success');
   },
+  copy: copyField,
   togglePassword: () => setPath('forms.login.showPassword', !state.forms.login.showPassword),
   reload: () => window.location.reload(),
 
@@ -166,9 +236,8 @@ export const ACTIONS = {
   /* início */
 
   downloadDatabase: () => withBusy('downloadDatabase', async () => {
-    showToast(t('tools.preparingDb'));
     try {
-      const dump = await api.exportDatabase();
+      const dump = await progressDialog({ ...loadingTexts('db'), task: () => api.exportDatabase() });
       const file = `mobilidade-banco-${todayISO()}.json`;
       downloadText(file, JSON.stringify(dump, null, 2));
       showToast(t('tools.dbExported', { file }), 'success');
@@ -177,10 +246,10 @@ export const ACTIONS = {
     }
   }),
 
-  syncCatalogs: () => simpleSync('syncCatalogs', 'tools.updatingCatalogs', 'tools.catalogsUpdated'),
-  syncLocations: () => simpleSync('syncLocations', 'tools.updatingLocations', 'tools.locationsUpdated'),
-  syncRegistrations: () => simpleSync('syncRegistrations', 'registration.syncing', 'registration.synced'),
-  refreshOrders: () => simpleSync('refreshOrders', 'orders.syncing', 'orders.synced'),
+  syncCatalogs: () => simpleSync('syncCatalogs', 'catalogs', 'tools.catalogsUpdated'),
+  syncLocations: () => simpleSync('syncLocations', 'locations', 'tools.locationsUpdated'),
+  syncRegistrations: () => simpleSync('syncRegistrations', 'registrations', 'registration.synced'),
+  refreshOrders: () => simpleSync('refreshOrders', 'orders', 'orders.synced'),
 
   /* perfil */
 
@@ -366,6 +435,8 @@ export const SUBMITS = {
     return withBusy('login', async () => {
       try {
         await api.login(input);
+        // Autenticado: carrega os dados do aparelho antes de abrir o app.
+        await progressDialog(loadingTexts('login'));
         setSession(true);
         assignState({ forms: { ...state.forms, login: loginForm() } });
         // Sem matrícula, a tela pedida antes do login fica guardada para depois do primeiro acesso.
